@@ -10,6 +10,7 @@
 #include "TestUtilities.h"
 
 #include <gtest/gtest.h>
+#include <stdexcept>
 #include <vector>
 
 namespace TW::Hedera::tests {
@@ -37,6 +38,22 @@ TEST(HederaAddress, FromStandardArgument) {
         ASSERT_EQ(addr.string(), "0.0.302a300506032b65700321007df3e1ab790b28de4706d36a7aa99a0e043cb3e2c3d6ec6686e4af7f638b0860");
         ASSERT_TRUE(addr.isValid(addr.string()));
     }
+
+    {
+        // Alias form parsed back from its string representation round-trips.
+        auto addr = Address("0.0.302a300506032b65700321007df3e1ab790b28de4706d36a7aa99a0e043cb3e2c3d6ec6686e4af7f638b0860");
+        ASSERT_EQ(addr.shard(), 0uL);
+        ASSERT_EQ(addr.realm(), 0uL);
+        ASSERT_EQ(addr.num(), 0uL);
+        ASSERT_EQ(addr.alias().string(), "302a300506032b65700321007df3e1ab790b28de4706d36a7aa99a0e043cb3e2c3d6ec6686e4af7f638b0860");
+        ASSERT_EQ(addr.string(), "0.0.302a300506032b65700321007df3e1ab790b28de4706d36a7aa99a0e043cb3e2c3d6ec6686e4af7f638b0860");
+    }
+
+    {
+        // Checksum suffix is parsed as the plain numeric entity ID.
+        auto addr = Address("0.0.1377988-abcde");
+        ASSERT_EQ(addr.num(), 1377988uL);
+    }
 }
 
 TEST(HederaAddress, Valid) {
@@ -51,6 +68,13 @@ TEST(HederaAddress, Valid) {
 TEST(HederaAddress, FromString) {
     auto address = Address("0.0.1377988");
     ASSERT_EQ(address.string(), "0.0.1377988");
+}
+
+TEST(HederaAddress, FromInvalidString) {
+    EXPECT_THROW(Address("invalid"), std::invalid_argument);
+    // Well-formed but out of range for std::size_t, so the numeric parse must fail
+    // rather than wrap around.
+    EXPECT_THROW(Address("0.0.99999999999999999999999"), std::invalid_argument);
 }
 
 } // namespace TW::Hedera::tests

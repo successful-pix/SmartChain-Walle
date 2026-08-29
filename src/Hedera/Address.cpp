@@ -54,19 +54,34 @@ Address::Address(const std::string& string) {
         throw std::invalid_argument("Invalid address string");
     }
 
-    auto toInt = [](std::string_view s) -> std::optional<std::size_t> {
-        if (std::size_t value = 0; std::from_chars(s.data(), s.data() + s.size(), value).ec == std::errc{}) {
-            return value;
-        } else {
-            return std::nullopt;
+    auto toInt = [](const std::string& s) -> std::size_t {
+        std::size_t value = 0;
+        const auto result = std::from_chars(s.data(), s.data() + s.size(), value);
+        if (result.ec != std::errc{} || result.ptr != s.data() + s.size()) {
+            throw std::invalid_argument("Invalid entity ID");
         }
+        return value;
     };
 
-    // When creating an Address by string - we assume to only sent to 0.0.1 format, alias is internal.
+    // Numeric `shard.realm.num` form (with optional checksum suffix). Full numeric
+    // consumption is required: partial parsing would silently misdirect alias entity
+    // IDs to a wrong account.
+    std::smatch match;
+    if (std::regex_match(string, match, internal::gEntityIDRegex)) {
+        mShard = toInt(match[1].str());
+        mRealm = toInt(match[2].str());
+        mNum = toInt(match[3].str());
+        return;
+    }
+
+    // Alias form also accepted by isValid(): `shard.realm.<DER-prefixed ed25519 public key hex>`.
     auto parts = TW::ssplit(string, '.');
-    mShard = *toInt(parts[0]);
-    mRealm = *toInt(parts[1]);
-    mNum = *toInt(parts[2]);
+    mShard = toInt(parts[0]);
+    mRealm = toInt(parts[1]);
+    const auto& aliasPart = parts[2];
+    const auto keyOffset =
+        aliasPart.find(gHederaDerPrefixPublic) + std::string(gHederaDerPrefixPublic).size();
+    mAlias = Alias(PublicKey(parse_hex(aliasPart.substr(keyOffset)), TWPublicKeyTypeED25519));
 }
 
 Address::Address(const PublicKey& publicKey)
