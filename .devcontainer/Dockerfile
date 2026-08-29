@@ -16,7 +16,7 @@ RUN apt-get update \
 
 # Add latest cmake
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-RUN wget -O - https://apt.kitware.com/keys/kitware-archive-latest.asc | apt-key add - \
+RUN curl -fsSL --proto '=https' --proto-redir '=https' https://apt.kitware.com/keys/kitware-archive-latest.asc | apt-key add - \
     && apt-add-repository "deb https://apt.kitware.com/ubuntu/ $(lsb_release -sc) main"
 
 # Install required packages for dev
@@ -54,8 +54,8 @@ RUN apt-get update \
 ENV CC=/usr/bin/clang-14
 ENV CXX=/usr/bin/clang++-14
 
-# Instal Swift
-RUN curl -sSL \
+# Install Swift
+RUN curl -sSL --proto '=https' --proto-redir '=https' \
 	https://download.swift.org/swift-5.8-release/ubuntu2204/swift-5.8-RELEASE/swift-5.8-RELEASE-ubuntu22.04.tar.gz \
 	-o swift-5.8.tar.gz && \
     mkdir -p swift-5.8 && \
